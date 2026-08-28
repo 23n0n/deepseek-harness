@@ -149,7 +149,11 @@ export class KeychainCredentialProvider extends CredentialProvider {
   }
 
   async set(ref: CredentialRef, value: string): Promise<void> {
-    if (value === '') throw new Error('dsh-credentials-keychain: refusing to store an empty secret')
+    if (value == null || value === '') throw new Error('dsh-credentials-keychain: refusing to store an empty secret')
+    // `security add-generic-password -w` with no argument reads the value from
+    // stdin and, for a new item, re-prompts for confirmation — feeding the
+    // value twice satisfies that without ever placing it on argv. An `-U`
+    // update consumes only the first line; the extra line is harmless.
     await security([...this.base(), 'add-generic-password', '-U', '-s', this.spec.service, '-a', accountOf(ref), '-w'], `${value}\n${value}\n`)
     this.notifyUpdated(ref)
   }
@@ -232,7 +236,7 @@ export class KeychainCredentialProvider extends CredentialProvider {
   private async find(account: string): Promise<string | undefined> {
     try {
       const out = await security([...this.base(), 'find-generic-password', '-s', this.spec.service, '-a', account, '-w'])
-      return out.replace(/\n$/, '')
+      return out.replace(/[\r\n]+$/, '')
     } catch (error) {
       if (isNotFound(error)) return undefined
       throw error
